@@ -44,8 +44,21 @@ module Pipedrive
       end
     end
 
+    # Ids are interpolated into the request path, so only a single segment of
+    # characters with no path meaning is accepted (integers, or UUIDs as
+    # used by leads). Anything else could retarget the authenticated request.
+    SAFE_ID_PATTERN = /\A[A-Za-z0-9_-]+\z/.freeze
+
+    def self.path_id(id)
+      unless id.is_a?(Integer) || (id.is_a?(String) && SAFE_ID_PATTERN.match?(id))
+        raise ArgumentError, "Invalid #{class_name} id: #{id.inspect}"
+      end
+
+      id.to_s
+    end
+
     def self.retrieve(id)
-      response = request(:get, "#{resource_url}/#{id}")
+      response = request(:get, "#{resource_url}/#{path_id(id)}")
       new(response.dig(:data))
     end
 
@@ -93,7 +106,7 @@ module Pipedrive
     end
 
     def resource_url
-      "#{self.class.resource_url}/#{id}"
+      "#{self.class.resource_url}/#{self.class.path_id(id)}"
     end
 
     def search_for_fields(values)
